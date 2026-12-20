@@ -62,13 +62,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
-      # Headers only: the overlay loads the Vulkan loader at run time.
-      - uses: humbletim/setup-vulkan-sdk@c25f41106918cde0bf347e6f201277392b3a9e9d  # v1.2.1
+      # Headers only: the overlay loads the Vulkan loader at run time, so the
+      # Khronos headers repo at the SDK's version (as in the Linux SDK images)
+      # is all it needs. Checked out directly rather than through an SDK setup
+      # action, which downloads with unzip (gone from the runner's Git Bash).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          vulkan-query-version: 1.4.309.0  # as in the Linux SDK images
-          vulkan-components: Vulkan-Headers
-          vulkan-use-cache: true
-      - run: cmake -S . -B build -A x64 -DRECLINE_REQUIRE_VULKAN=ON
+          repository: KhronosGroup/Vulkan-Headers
+          ref: 952f776f6573aafbb62ea717d871cd1d6816c387  # v1.4.309
+          path: _deps/Vulkan-Headers
+      - run: >-
+          cmake -S . -B build -A x64 -DRECLINE_REQUIRE_VULKAN=ON
+          -DRECLINE_VULKAN_INCLUDE_DIR=${{ github.workspace }}/_deps/Vulkan-Headers/include
       - run: cmake --build build --config RelWithDebInfo
       - run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
       - name: Archive
