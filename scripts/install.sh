@@ -54,7 +54,41 @@ if [ -f "$DEST/recline/driver.vrdrivermanifest" ]; then
   echo "removed the previous install layout"
 fi
 
-"$VRPATHREG" adddriver "$DEST"
+# After registering a driver, `vrpathreg adddriver` runs
+#   xdg-open 'vrmonitor://driverinstalled'
+# to tell SteamVR's vrmonitor window. It does this whenever the path is newly
+# added, unless SteamVR isn't running (it checks by connecting as a
+# background app). It has no flag or environment variable to turn this off.
+# Running vrmonitor once creates valve-vrmonitor.desktop, which handles
+# vrmonitor: links. The Steam Frame never runs vrmonitor, so nothing handles
+# the link there, and KDE pops up
+# "Error - KIO Client: Could not read file: vrmonitor://driverinstalled"
+# whenever an install newly registers the driver. The pop-up is harmless (the
+# driver is already registered and vrpathreg still exits 0) but alarming. So
+# when no desktop file claims x-scheme-handler/vrmonitor, give this one
+# vrpathreg call a no-op xdg-open at the front of PATH. vrpathreg runs
+# xdg-open through the shell by name, with PATH passed through. On a PC that
+# has run vrmonitor, the handler exists and vrmonitor gets the link as SteamVR
+# intends. Only adddriver opens the link, so removedriver (above, and in
+# uninstall.sh) needs no shim.
+vrmonitor_url_handled() {
+  for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" \
+             $(printf '%s' "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" | tr ':' ' '); do
+    grep -rqs 'x-scheme-handler/vrmonitor' "$dir/applications" && return 0
+  done
+  return 1
+}
+if vrmonitor_url_handled; then
+  "$VRPATHREG" adddriver "$DEST"
+else
+  shim=$(mktemp -d)
+  trap 'rm -rf "$shim"' EXIT
+  printf '#!/bin/sh\nexit 0\n' >"$shim/xdg-open"
+  chmod +x "$shim/xdg-open"
+  PATH="$shim:$PATH" "$VRPATHREG" adddriver "$DEST"
+  rm -rf "$shim"
+  trap - EXIT
+fi
 echo "driver registered: $DEST"
 
 if pgrep -x vrserver >/dev/null 2>&1; then
