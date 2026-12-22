@@ -44,7 +44,7 @@ explains how and why.
 - **Show in dashboard** (on by default): untick it to remove the Recline icon from
   the SteamVR dashboard once the dashboard closes; SteamVR's recenter and the panel
   shortcut keep working. To get it back, use SteamVR's settings (below), the
-  controller shortcut or `reclinectl panel show`.
+  controller shortcut or, with SteamVR running, `reclinectl panel show`.
 - The status area shows whether the driver is loaded and working, what to do if it
   isn't, the current rotation, and warnings (another tool hooking poses, boundary
   limitations).
@@ -81,7 +81,7 @@ it. A short "Back to normal" in view tells you it happened.
     reclinectl poses                       # device poses per tracking space + display geometry
     reclinectl props                       # SteamVR drivers and device properties, for bug reports
     reclinectl bindings                    # open the binding editor in the headset
-    reclinectl panel show|hide             # Recline icon in the SteamVR dashboard
+    reclinectl panel show|hide             # Recline icon in the SteamVR dashboard (SteamVR must be running)
     reclinectl register | unregister       # start the overlay with SteamVR (the installers do this)
     reclinectl setting get|set|remove <section> <key> [value]  # SteamVR settings, for experiments
 
