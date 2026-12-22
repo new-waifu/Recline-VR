@@ -73,8 +73,7 @@ class App {
     Log("recline_overlay %s", RECLINE_VERSION);
     if (!InitVR(vr::VRApplication_Overlay)) return 1;
     if (ImportOldOptions(vr::VRSettings())) Log("moved options from overlay.conf to SteamVR's settings");
-    ReloadOptions();
-    LogSteamVROptions();
+    ReloadOptions(/*first=*/true);
     const char* flip = getenv("RECLINE_MOUSE_FLIP_Y");
     if (flip) flipMouseY_ = atoi(flip) != 0;
 
@@ -141,7 +140,7 @@ class App {
 
   // Picks up changes made outside the panel: on SteamVR's settings page or with
   // reclinectl, and edits of overlay.conf.
-  void ReloadOptions() {
+  void ReloadOptions(bool first = false) {
     std::error_code ec;
     const auto t = std::filesystem::last_write_time(OverlayOptionsPath(), ec);
     const bool conf = !ec && t != optionsTime_;
@@ -156,7 +155,7 @@ class App {
     LoadSteamVROptions(vr::VRSettings(), &o);
     const bool changed = SteamVROptionsDiffer(o, opt_);
     opt_ = o;
-    if (changed) LogSteamVROptions();
+    if (changed || first) LogSteamVROptions();
     if (changed || conf) dirty_ = true;
   }
 
