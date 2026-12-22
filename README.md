@@ -43,9 +43,8 @@ explains how and why.
 - **Edit controller bindings** opens SteamVR's binding editor directly on this app.
 - **Show in dashboard** (on by default): untick it to remove the Recline icon from
   the SteamVR dashboard once the dashboard closes; SteamVR's recenter and the panel
-  shortcut keep working. To open the panel again, use the *Show the Recline panel*
-  shortcut (below) or run `reclinectl panel show`. If that shortcut is unbound, the
-  panel warns first and hides on a second click.
+  shortcut keep working. To get it back, use SteamVR's settings (below), the
+  controller shortcut or `reclinectl panel show`.
 - The status area shows whether the driver is loaded and working, what to do if it
   isn't, the current rotation, and warnings (another tool hooking poses, boundary
   limitations).
@@ -54,9 +53,15 @@ explains how and why.
 about 14° below the headset's nominal forward axis; the offset is read from SteamVR,
 so other headsets work too.
 
+**SteamVR's settings** have a *Recline VR* page too (on the Steam Frame: Steam menu >
+*VR Settings* > *Recline VR*), with *Show the Recline panel in the dashboard* and
+*Recline on SteamVR's recenter when tilted over* and its angle. They are the same
+settings as in the panel. The page is there whenever the Recline driver is loaded.
+
 **Controller shortcut** (default binding, changeable via *Edit controller bindings*):
 hold both grips and click both sticks (trackpads if there are no sticks) to show
-the panel. It works while a game is running (but not while the dashboard is open).
+the panel. It needs both controllers on, and works while a game is running (but not
+while the dashboard is open).
 Recline and reset have no default shortcut, since SteamVR's own recenter does both;
 bind *Recline recenter* and *Reset to normal* there if you want dedicated ones.
 
@@ -135,7 +140,8 @@ on the Frame instead.
   then shows that folder in Explorer for you to delete.
 
 Settings stay behind until you delete them: `~/.config/recline-vr` on Linux,
-`%LOCALAPPDATA%\recline-vr` on Windows (which also holds the overlay's log).
+`%LOCALAPPDATA%\recline-vr` on Windows (which also holds the overlay's log), and
+the `driver_recline` section of SteamVR's `steamvr.vrsettings`.
 
 To go back to an older version, uninstall first, then install the older one. On
 Linux and the Steam Frame, reboot your device in between (or stop SteamVR and
@@ -173,7 +179,9 @@ Driver (`resources/settings/default.vrsettings`, section `driver_recline`):
   here, separated by commas (e.g. `vrlink`), or `*` for all, to turn that off for
   them; for Steam Link, recline is then refused.
 
-Overlay options are saved in `~/.config/recline-vr/overlay.conf` on Linux and
+The same section holds the options on SteamVR's *Recline VR* settings page:
+`showInDashboard`, `systemRecenter` and `systemRecenterTilt`. The panel's other
+options are saved in `~/.config/recline-vr/overlay.conf` on Linux and
 `%LOCALAPPDATA%\recline-vr\overlay.conf` on Windows. The recline rotation itself is
 never saved: it is always reset when SteamVR restarts.
 

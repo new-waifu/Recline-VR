@@ -568,28 +568,6 @@ int Bindings() {
   return 0;
 }
 
-// Keeps or removes the overlay's dashboard entry. Edits overlay.conf, which a
-// running overlay picks up within a second; a removal waits until the
-// dashboard is closed.
-int Panel(int argc, char** argv) {
-  const std::string a = argc == 1 ? argv[0] : "";
-  if (a != "show" && a != "hide") {
-    Usage();
-    return 2;
-  }
-  OverlayOptions o;
-  LoadOverlayOptions(&o);
-  o.showInDashboard = a == "show";
-  if (!SaveOverlayOptions(o)) {
-    const std::u8string path = OverlayOptionsPath().u8string();
-    fprintf(stderr, "error: could not write %s\n", reinterpret_cast<const char*>(path.c_str()));
-    return 1;
-  }
-  printf(o.showInDashboard ? "Recline VR panel shown in the SteamVR dashboard\n"
-                           : "Recline VR panel removed from the SteamVR dashboard once it is closed\n");
-  return 0;
-}
-
 // --- overlay registration ------------------------------------------------------------
 // A utility client needs no running SteamVR: without one it gets a short-lived
 // vrserver that loads no drivers, so the installers can register with SteamVR
@@ -607,6 +585,32 @@ bool InitUtility() {
     return false;
   }
   return true;
+}
+
+// Keeps or removes the overlay's dashboard entry, like the switch on the Recline
+// page of SteamVR's settings. A running overlay picks it up within a second; a
+// removal waits until the dashboard is closed.
+int Panel(int argc, char** argv) {
+  const std::string a = argc == 1 ? argv[0] : "";
+  if (a != "show" && a != "hide") {
+    Usage();
+    return 2;
+  }
+  if (!InitUtility()) return 1;
+  // First, or the overlay's own import would later undo this.
+  ImportOldOptions(vr::VRSettings());
+  OverlayOptions o;
+  LoadSteamVROptions(vr::VRSettings(), &o);
+  o.showInDashboard = a == "show";
+  const bool ok = SaveSteamVROptions(vr::VRSettings(), o);
+  vr::VR_Shutdown();
+  if (!ok) {
+    fprintf(stderr, "error: SteamVR did not save the setting\n");
+    return 1;
+  }
+  printf(o.showInDashboard ? "Recline VR panel shown in the SteamVR dashboard\n"
+                           : "Recline VR panel removed from the SteamVR dashboard once it is closed\n");
+  return 0;
 }
 
 // Adds the overlay's manifest and turns on auto-launch.

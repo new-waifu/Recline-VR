@@ -1,0 +1,35 @@
+[
+	{
+		"title" : "Recline VR",
+		"show_without_hmd" : true,
+		"values" : [
+			{
+				"name" : "/settings/driver_recline/showInDashboard",
+				"type" : "bool",
+				"control" : "toggle",
+				"label" : "Show the Recline panel in the dashboard"
+			},
+			{
+				"name" : "/settings/driver_recline/systemRecenter",
+				"type" : "bool",
+				"control" : "toggle",
+				"label" : "Recline on SteamVR's recenter when tilted over",
+				"on_subsection" : [
+					{
+						"name" : "/settings/driver_recline/systemRecenterTilt",
+						"type" : "float",
+						"control" : "slider",
+						"label" : "Recline when tilted more than (degrees)",
+						"min" : 20,
+						"max" : 75,
+						"step" : 5
+					}
+				]
+			},
+			{
+				"name" : "/settings/driver_recline/systemRecenterTilt",
+				"type" : "float"
+			}
+		]
+	}
+]

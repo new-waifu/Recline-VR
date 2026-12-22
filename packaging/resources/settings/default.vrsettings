@@ -4,6 +4,9 @@
 		"loadPriority" : 100000,
 		"debugPitchDeg" : 0.0,
 		"downstreamCheck" : true,
-		"submitLayerFixSkip" : ""
+		"submitLayerFixSkip" : "",
+		"showInDashboard" : true,
+		"systemRecenter" : true,
+		"systemRecenterTilt" : 35.0
 	}
 }

@@ -338,12 +338,35 @@ zeroed while reclined) in front of the user; it re-zeroes only for a driver it t
 
 The controller actions belong to the overlay app (`user.recline.overlay`, at
 global overlay priority), not to its dashboard overlay, so the panel is optional:
-with `showInDashboard=0` the process runs without one and creates it only when
+with `showInDashboard` off the process runs without one and creates it only when
 summoned (the *Show the Recline panel* action), until the dashboard next closes.
 The panel is never destroyed while on screen (the dashboard is open, or the panel
 was detached from it into a game), so hiding it does not pull it out from under
-the pointer. `reclinectl panel show|hide` edits `overlay.conf`; the overlay
-reloads the file when its modification time changes.
+the pointer.
+
+The panel can't be the only way to bring itself back, and a controller shortcut or
+a command is easy to forget, so the switch is also in SteamVR's own settings.
+vrserver reads `resources/settings/settingsschema.vrsettings` of every loaded driver
+and adds its sections to the settings UI; no code is involved. What the format
+needs, learned from SteamVR 2.19's `vrserver` and web UI (it is undocumented):
+
+- `show_without_hmd`: otherwise a driver's section is hidden unless that driver
+  tracks the headset.
+- Only names at a section's top level are sent to the page and can be written, so
+  one used inside `on_subsection` is listed again at the top level, without a control.
+- There are no buttons, so the page can't recenter, reset or open the bindings.
+
+The page has the options that matter with the panel hidden: the switch itself, and
+SteamVR's recenter with its angle. The others stay in the panel, which has presets
+and can show their effect. Each option has one home: those on the page are SteamVR
+settings (section `driver_recline`, defaults in `default.vrsettings`), polled with
+the driver's status every 0.25 s; the rest are in `overlay.conf`, reloaded when its
+modification time changes. Up to v1.4 `overlay.conf` held them all; the overlay, or
+`reclinectl panel`, moves the three over once.
+
+The panel used to warn before hiding if its shortcut was unbound. It no longer
+does: SteamVR drops a chord while one of its controllers is off, which looks the
+same as unbound. It names the settings page instead.
 
 With the panel hidden, and for a shortcut used in a game, the panel's status line
 is out of sight, so problems also show as a toast. A refused or failed shortcut
@@ -637,7 +660,7 @@ The install directory is the driver's root, with every binary in
     bin/linuxarm64/   driver_recline.so, librecline_xrshim.so, recline_overlay, reclinectl
     bin/linux64/      driver_recline.so, recline_overlay, reclinectl
     bin/win64/        driver_recline.dll, recline_overlay.exe, reclinectl.exe
-    resources/        icon.png, settings/default.vrsettings, overlay/ (actions, bindings)
+    resources/        icon.png, settings/ (defaults, settings page), overlay/ (actions, bindings)
     driver.vrdrivermanifest, recline_overlay.vrmanifest, VERSION, install and uninstall scripts,
     LICENSE, THIRD_PARTY.md
 

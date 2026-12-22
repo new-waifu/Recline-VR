@@ -32,6 +32,12 @@ using namespace recline;
 
 constexpr const char* kOverlayKey = "user.recline.overlay.dashboard";
 constexpr const char* kToastKey = "user.recline.overlay.toast";
+// Where the Recline page is (settingsschema.vrsettings), as the menus name it.
+#ifdef RECLINE_FRAME
+constexpr const char* kSettingsPage = "VR Settings > Recline VR";
+#else
+constexpr const char* kSettingsPage = "SteamVR Settings > Recline VR";
+#endif
 constexpr int kW = 1024, kH = 760;
 constexpr int kToastW = 320, kToastH = 64;
 
@@ -66,7 +72,9 @@ class App {
   int Run() {
     Log("recline_overlay %s", RECLINE_VERSION);
     if (!InitVR(vr::VRApplication_Overlay)) return 1;
-    ReloadOptionsIfChanged();
+    if (ImportOldOptions(vr::VRSettings())) Log("moved options from overlay.conf to SteamVR's settings");
+    ReloadOptions();
+    LogSteamVROptions();
     const char* flip = getenv("RECLINE_MOUSE_FLIP_Y");
     if (flip) flipMouseY_ = atoi(flip) != 0;
 
@@ -96,7 +104,7 @@ class App {
       const double now = MonotonicSeconds();
       if (now >= nextStatus) {
         nextStatus = now + 0.25;
-        ReloadOptionsIfChanged();
+        ReloadOptions();
         OpenShmIfNeeded();
         RefreshStatus();
         dirty_ = true;
@@ -131,16 +139,31 @@ class App {
     inputOk_ = true;
   }
 
-  // reclinectl edits overlay.conf (panel show / hide): pick up changes.
-  void ReloadOptionsIfChanged() {
+  // Picks up changes made outside the panel: on SteamVR's settings page or with
+  // reclinectl, and edits of overlay.conf.
+  void ReloadOptions() {
     std::error_code ec;
     const auto t = std::filesystem::last_write_time(OverlayOptionsPath(), ec);
-    if (ec || t == optionsTime_) return;
-    optionsTime_ = t;
+    const bool conf = !ec && t != optionsTime_;
     OverlayOptions o;
-    LoadOverlayOptions(&o);
+    if (conf) {
+      optionsTime_ = t;
+      LoadOverlayOptions(&o);
+    } else {
+      o.rc = opt_.rc;
+      o.seatedReset = opt_.seatedReset;
+    }
+    LoadSteamVROptions(vr::VRSettings(), &o);
+    const bool changed = o.showInDashboard != opt_.showInDashboard || o.systemRecenter != opt_.systemRecenter ||
+                         o.systemRecenterTilt != opt_.systemRecenterTilt;
     opt_ = o;
-    dirty_ = true;
+    if (changed) LogSteamVROptions();
+    if (changed || conf) dirty_ = true;
+  }
+
+  void LogSteamVROptions() {
+    Log("options: show in dashboard %s, recline on SteamVR's recenter %s (from %.0f deg)",
+        opt_.showInDashboard ? "on" : "off", opt_.systemRecenter ? "on" : "off", opt_.systemRecenterTilt);
   }
 
   // --- dashboard panel ---------------------------------------------------------
@@ -491,30 +514,6 @@ class App {
     }
   }
 
-  // Bindings SteamVR reports for `action`, also while the dashboard is open. A
-  // chord counts as one (unnamed) binding, so the inputs cannot be named. Only
-  // connected controllers' bindings are loaded, so 0 may also mean "not yet".
-  uint32_t BindingCount(vr::VRActionHandle_t action) {
-    vr::InputBindingInfo_t info[4];
-    uint32_t count = 0;
-    if (!inputOk_ ||
-        vr::VRInput()->GetActionBindingInfo(action, info, sizeof info[0], 4, &count) != vr::VRInputError_None)
-      return 0;
-    return count;
-  }
-
-  // "Show the Recline panel" is known to be unbound: a controller is connected,
-  // so its bindings are loaded, but the action has none. (Recline and reset have
-  // no default binding, so their counts prove nothing.)
-  bool ShowPanelUnbound() {
-    if (BindingCount(actShow_) > 0) return false;
-    auto* sys = vr::VRSystem();
-    for (uint32_t d = 0; d < vr::k_unMaxTrackedDeviceCount; ++d)
-      if (sys->GetTrackedDeviceClass(d) == vr::TrackedDeviceClass_Controller && sys->IsTrackedDeviceConnected(d))
-        return true;
-    return false;
-  }
-
   // SteamVR's own route to an overlay app's bindings is buried; open it directly.
   void OpenBindings() {
     vr::EVRInputError e = vr::VRInputError_None;
@@ -653,22 +652,18 @@ class App {
           opt_.systemRecenterTilt = std::min(kMaxSystemRecenterTilt, opt_.systemRecenterTilt + 5);
           break;
         case kHitDashboard:
-          // Hiding needs a way back in the headset: warn once if nothing is
-          // bound to bring the panel back; a second click hides anyway.
-          if (opt_.showInDashboard && !hideWarned_ && ShowPanelUnbound()) {
-            hideWarned_ = true;
-            return SetMessage("\"Show the Recline panel\" is unbound - click again to hide anyway", kWarn);
-          }
-          hideWarned_ = false;
           opt_.showInDashboard = !opt_.showInDashboard;
           // Keep the panel until the dashboard closes.
           if (!opt_.showInDashboard) summoned_ = true;
-          SetMessage(opt_.showInDashboard ? "Shown in the dashboard"
-                                          : "Removed from the dashboard once it closes", kText);
+          SetMessage(opt_.showInDashboard
+                         ? std::string("Shown in the dashboard")
+                         : std::string("Hidden once the dashboard closes. To show it again: ") + kSettingsPage,
+                     kText);
           break;
         default: return;
       }
       SaveOverlayOptions(opt_);
+      if (!SaveSteamVROptions(vr::VRSettings(), opt_)) SetMessage("SteamVR did not save the setting", kBad);
       dirty_ = true;
       return;
     }
@@ -798,7 +793,7 @@ class App {
 #endif
     }
     if (!opt_.showInDashboard)
-      line("Reopen with the \"Show the Recline panel\" shortcut or reclinectl panel show", kDim);
+      line(std::string("Hidden from the dashboard. To show it again: ") + kSettingsPage, kDim);
 
     Upload();
   }
@@ -847,7 +842,6 @@ class App {
   vr::VRInputValueHandle_t srcLeft_ = vr::k_ulInvalidInputValueHandle,
                            srcRight_ = vr::k_ulInvalidInputValueHandle;
   bool inputOk_ = false;
-  bool hideWarned_ = false;  // unbound warning shown; the next click hides
   double ignoreSystemRecenterUntil_ = 0;
   double removedSince_ = -1;  // headset reported not worn since then; < 0 while worn
   // SteamVR's standing zero was last taken while reclined (answering its own
