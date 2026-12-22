@@ -154,11 +154,15 @@ class App {
       o.seatedReset = opt_.seatedReset;
     }
     LoadSteamVROptions(vr::VRSettings(), &o);
-    const bool changed = o.showInDashboard != opt_.showInDashboard || o.systemRecenter != opt_.systemRecenter ||
-                         o.systemRecenterTilt != opt_.systemRecenterTilt;
+    const bool changed = SteamVROptionsDiffer(o, opt_);
     opt_ = o;
     if (changed) LogSteamVROptions();
     if (changed || conf) dirty_ = true;
+  }
+
+  static bool SteamVROptionsDiffer(const OverlayOptions& a, const OverlayOptions& b) {
+    return a.showInDashboard != b.showInDashboard || a.systemRecenter != b.systemRecenter ||
+           a.systemRecenterTilt != b.systemRecenterTilt;
   }
 
   void LogSteamVROptions() {
@@ -631,6 +635,7 @@ class App {
   void OnClick(int x, int y) {
     for (const auto& h : hits_) {
       if (!h.first.Contains(x, y)) continue;
+      const OverlayOptions before = opt_;
       switch (h.second) {
         case kHitRecenter: DoRecenter(); return;
         case kHitBindings: OpenBindings(); return;
@@ -663,6 +668,7 @@ class App {
         default: return;
       }
       SaveOverlayOptions(opt_);
+      if (SteamVROptionsDiffer(before, opt_)) LogSteamVROptions();
       if (!SaveSteamVROptions(vr::VRSettings(), opt_)) SetMessage("SteamVR did not save the setting", kBad);
       dirty_ = true;
       return;
